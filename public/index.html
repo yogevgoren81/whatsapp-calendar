@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Calendar</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117;
+      --card: #1a1d27;
+      --border: #2d3148;
+      --text: #e8eaf6;
+      --muted: #8b93c4;
+      --accent: #5c6bc0;
+      --accent-hover: #7986cb;
+      --green: #4caf50;
+      --red: #ef5350;
+      --yellow: #ffb300;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Arial, sans-serif; min-height: 100vh; }
+    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot-red { background: var(--red); }
+    .dot-yellow { background: var(--yellow); animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.4 } }
+    .tabs { display: flex; gap: 4px; padding: 16px 24px 0; border-bottom: 1px solid var(--border); background: var(--card); }
+    .tab-btn { padding: 10px 20px; border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 0.95rem; border-bottom: 3px solid transparent; transition: all 0.2s; border-radius: 6px 6px 0 0; }
+    .tab-btn.active { color: var(--accent-hover); border-bottom-color: var(--accent-hover); background: rgba(92,107,192,0.1); }
+    .tab-btn:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.05); }
+    .tab-panel { display: none; padding: 24px; max-width: 800px; margin: 0 auto; }
+    .tab-panel.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 16px; }
+    .card h2 { font-size: 1rem; color: var(--muted); margin-bottom: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .status-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 0.95rem; }
+    .status-label { color: var(--muted); min-width: 140px; }
+    .badge { padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+    .badge-green { background: rgba(76,175,80,0.15); color: var(--green); border: 1px solid rgba(76,175,80,0.3); }
+    .badge-red { background: rgba(239,83,80,0.15); color: var(--red); border: 1px solid rgba(239,83,80,0.3); }
+    .badge-yellow { background: rgba(255,179,0,0.15); color: var(--yellow); border: 1px solid rgba(255,179,0,0.3); }
+    .qr-container { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 0; }
+    .qr-container img { border-radius: 12px; border: 4px solid white; width: 220px; height: 220px; }
+    .qr-hint { color: var(--muted); font-size: 0.85rem; text-align: center; }
+    .connected-icon { font-size: 3rem; text-align: center; margin: 8px 0; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: all 0.2s; }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-toggle { padding: 6px 14px; border-radius: 6px; border: 1px solid; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .btn-on { background: rgba(76,175,80,0.15); color: var(--green); border-color: rgba(76,175,80,0.4); }
+    .btn-on:hover { background: rgba(76,175,80,0.25); }
+    .btn-off { background: rgba(255,255,255,0.05); color: var(--muted); border-color: var(--border); }
+    .btn-off:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+    .group-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; background: rgba(255,255,255,0.02); }
+    .group-name { font-size: 0.95rem; }
+    .group-jid { font-size: 0.75rem; color: var(--muted); margin-top: 2px; direction: ltr; text-align: right; }
+    .event-item { padding: 14px 16px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 10px; background: rgba(255,255,255,0.02); }
+    .event-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; }
+    .event-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+    .event-meta a { color: var(--accent-hover); text-decoration: none; }
+    .event-meta a:hover { text-decoration: underline; }
+    .event-msg { margin-top: 8px; font-size: 0.8rem; color: var(--muted); white-space: pre-wrap; word-break: break-word; border-right: 3px solid var(--border); padding-right: 10px; max-height: 60px; overflow: hidden; }
+    .empty-state { text-align: center; color: var(--muted); padding: 40px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="status-dot" id="hdr-dot"></div>
+  <h1>📅 WhatsApp Calendar</h1>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('connection')">🔗 חיבור</button>
+  <button class="tab-btn" onclick="switchTab('groups')">👥 קבוצות</button>
+  <button class="tab-btn" onclick="switchTab('events')">📋 אירועים</button>
+</div>
+
+<div id="tab-connection" class="tab-panel active">
+  <div class="card">
+    <h2>WhatsApp</h2>
+    <div class="status-row">
+      <span class="status-label">סטטוס:</span>
+      <span id="wa-badge" class="badge badge-red">לא מחובר</span>
+    </div>
+    <div id="qr-section"></div>
+  </div>
+  <div class="card">
+    <h2>Google Calendar</h2>
+    <div class="status-row">
+      <span class="status-label">סטטוס:</span>
+      <span id="cal-badge" class="badge badge-red">לא מחובר</span>
+    </div>
+    <div id="cal-action" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<div id="tab-groups" class="tab-panel">
+  <div class="card">
+    <h2>קבוצות מנוטרות</h2>
+    <p style="color:var(--muted);font-size:0.85rem;margin-bottom:16px">קבוצות מופיעות אוטומטית לאחר קבלת הודעה ראשונה. הפעל/כבה ניטור לכל קבוצה.</p>
+    <div id="groups-list"><div class="empty-state">עדיין אין קבוצות — שלח הודעה לקבוצה כדי שתופיע כאן</div></div>
+  </div>
+</div>
+
+<div id="tab-events" class="tab-panel">
+  <div class="card">
+    <h2>אירועים שנוצרו</h2>
+    <div id="events-list"><div class="empty-state">עדיין לא נוצרו אירועים</div></div>
+  </div>
+</div>
+
+<script>
+let currentTab = 'connection';
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+  currentTab = name;
+  if (name === 'groups') loadGroups();
+  if (name === 'events') loadEvents();
+}
+
+async function fetchStatus() {
+  try {
+    const res = await fetch('/api/status');
+    const { whatsapp, calendar, qr } = await res.json();
+
+    const hdrDot = document.getElementById('hdr-dot');
+    if (whatsapp && calendar) { hdrDot.className = 'status-dot dot-green'; }
+    else if (whatsapp || calendar) { hdrDot.className = 'status-dot dot-yellow'; }
+    else { hdrDot.className = 'status-dot dot-red'; }
+
+    const waBadge = document.getElementById('wa-badge');
+    const qrSection = document.getElementById('qr-section');
+    if (whatsapp) {
+      waBadge.textContent = 'מחובר ✓';
+      waBadge.className = 'badge badge-green';
+      qrSection.innerHTML = '<div class="connected-icon">✅</div>';
+    } else if (qr) {
+      waBadge.textContent = 'ממתין לסריקה';
+      waBadge.className = 'badge badge-yellow';
+      qrSection.innerHTML = '<div class="qr-container"><img src="' + qr + '" alt="QR Code" /><p class="qr-hint">סרוק עם WhatsApp → מכשירים מקושרים → קשר מכשיר</p></div>';
+    } else {
+      waBadge.textContent = 'מתחבר...';
+      waBadge.className = 'badge badge-yellow';
+      qrSection.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;margin-top:8px">ממתין לקוד QR...</p>';
+    }
+
+    const calBadge = document.getElementById('cal-badge');
+    const calAction = document.getElementById('cal-action');
+    if (calendar) {
+      calBadge.textContent = 'מחובר ✓';
+      calBadge.className = 'badge badge-green';
+      calAction.innerHTML = '';
+    } else {
+      calBadge.textContent = 'לא מחובר';
+      calBadge.className = 'badge badge-red';
+      calAction.innerHTML = '<a href="/auth/google" class="btn btn-primary">🔗 חיבור ל-Google Calendar</a>';
+    }
+  } catch {}
+}
+
+async function loadGroups() {
+  try {
+    const res = await fetch('/api/groups');
+    const groups = await res.json();
+    const list = document.getElementById('groups-list');
+    if (!groups.length) {
+      list.innerHTML = '<div class="empty-state">עדיין אין קבוצות — שלח הודעה לקבוצה כדי שתופיע כאן</div>';
+      return;
+    }
+    list.innerHTML = groups.map(g => `
+      <div class="group-item" id="grp-${btoa(g.jid)}">
+        <div>
+          <div class="group-name">${escHtml(g.name)}</div>
+          <div class="group-jid">${escHtml(g.jid)}</div>
+        </div>
+        <button class="btn-toggle ${g.enabled ? 'btn-on' : 'btn-off'}"
+          onclick="toggleGroup('${escHtml(g.jid)}', this)">
+          ${g.enabled ? '✅ מופעל' : '⭕ כבוי'}
+        </button>
+      </div>
+    `).join('');
+  } catch {}
+}
+
+async function toggleGroup(jid, btn) {
+  try {
+    const res = await fetch('/api/groups/' + encodeURIComponent(jid) + '/toggle', { method: 'POST' });
+    const group = await res.json();
+    btn.textContent = group.enabled ? '✅ מופעל' : '⭕ כבוי';
+    btn.className = 'btn-toggle ' + (group.enabled ? 'btn-on' : 'btn-off');
+  } catch {}
+}
+
+async function loadEvents() {
+  try {
+    const res = await fetch('/api/events');
+    const events = await res.json();
+    const list = document.getElementById('events-list');
+    if (!events.length) {
+      list.innerHTML = '<div class="empty-state">עדיין לא נוצרו אירועים</div>';
+      return;
+    }
+    list.innerHTML = events.map(e => `
+      <div class="event-item">
+        <div class="event-title">📅 ${escHtml(e.title)}</div>
+        <div class="event-meta">
+          <span>📆 ${escHtml(e.date)}</span>
+          <span>👥 ${escHtml(e.groupName)}</span>
+          <span>🕐 ${new Date(e.createdAt).toLocaleString('he-IL')}</span>
+          ${e.calendarLink ? '<a href="' + escHtml(e.calendarLink) + '" target="_blank">🔗 פתח בגוגל קאלנדר</a>' : ''}
+        </div>
+        <div class="event-msg">${escHtml(e.originalMessage)}</div>
+      </div>
+    `).join('');
+  } catch {}
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Check for OAuth success redirect
+if (new URLSearchParams(location.search).get('connected') === '1') {
+  history.replaceState({}, '', '/');
+}
+
+fetchStatus();
+setInterval(fetchStatus, 5000);
+</script>
+</body>
+</html>
